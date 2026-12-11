@@ -105,15 +105,15 @@ export default function ActiveWorkoutScreen() {
     {snapshot?.status === 'completed' && <Button label="Start again" primary disabled={!config || busy} onPress={start} />}
     {snapshot?.status === 'running' && <Button label="Ⅱ   Pause" primary large disabled={busy} onPress={() => void run(() => androidSessionController.pause())} />}
     {snapshot?.status === 'paused' && <Button label="▶   Play" primary large disabled={busy} onPress={() => void run(() => androidSessionController.resume())} />}
-    {active && <View style={styles.row}><Button label="Skip phase" disabled={busy} onPress={() => void run(() => androidSessionController.skip())} /><Button label="Reset" disabled={busy} onPress={reset} /><Button label="Stop" disabled={busy} onPress={stop} /></View>}
+    {active && <View style={styles.row}><Button label="Skip phase" fill disabled={busy} onPress={() => void run(() => androidSessionController.skip())} /><Button label="Reset" fill disabled={busy} onPress={reset} /><Button label="Stop" fill disabled={busy} onPress={stop} /></View>}
     {(snapshot?.status === 'paused' || snapshot?.status === 'stopped' || snapshot?.status === 'completed') && <Button label="Reset workout" disabled={busy} onPress={reset} />}
     {snapshot?.status === 'completed' && <Button label="Back to workouts" onPress={() => router.replace('/(tabs)')} />}
     {error ? <Text style={styles.error}>{error}</Text> : null}
   </View></SafeAreaView>;
 }
 function formatTime(seconds: number) { return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0'); }
-function Button({ label, onPress, primary, large, disabled }: { label: string; onPress: () => void; primary?: boolean; large?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, large && styles.largeButton, primary && styles.primary, disabled && styles.disabled]}><Text style={[styles.buttonText, primary && styles.primaryText, large && styles.largeText]}>{label}</Text></Pressable>;
+function Button({ label, onPress, primary, large, fill, disabled }: { label: string; onPress: () => void; primary?: boolean; large?: boolean; fill?: boolean; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, large && styles.largeButton, fill && styles.fillButton, primary && styles.primary, disabled && styles.disabled]}><Text style={[styles.buttonText, primary && styles.primaryText, large && styles.largeText]}>{label}</Text></Pressable>;
 }
 const styles = StyleSheet.create({
   safe: { flex: 1 }, content: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center', padding: 24, justifyContent: 'center', gap: 14 },
@@ -122,6 +122,6 @@ const styles = StyleSheet.create({
   positionRow: { flexDirection: 'row', gap: 10, width: '100%', marginVertical: 12 }, positionCard: { flex: 1, alignItems: 'center', justifyContent: 'center', minWidth: 0, minHeight: 112, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 14 },
   positionLabel: { fontSize: 14, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' }, positionValue: { width: '100%', fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' }, timer: { fontSize: 88, lineHeight: 102, fontWeight: '800', fontVariant: ['tabular-nums'] }, caption: { fontSize: 14 },
   next: { fontSize: 15, fontWeight: '700', marginTop: 16, textTransform: 'capitalize' }, button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: '#CBD4E1', backgroundColor: '#FFFFFF', paddingHorizontal: 16 },
-  largeButton: { minHeight: 70 }, primary: { backgroundColor: '#1769D2', borderColor: '#1769D2' }, buttonText: { color: '#34465E', fontSize: 15, fontWeight: '800' }, primaryText: { color: '#FFFFFF' }, largeText: { fontSize: 22 },
+  largeButton: { minHeight: 70 }, fillButton: { flex: 1 }, primary: { backgroundColor: '#1769D2', borderColor: '#1769D2' }, buttonText: { color: '#34465E', fontSize: 15, fontWeight: '800' }, primaryText: { color: '#FFFFFF' }, largeText: { fontSize: 22 },
   disabled: { opacity: 0.55 }, row: { flexDirection: 'row', gap: 8 }, error: { color: '#A84646', textAlign: 'center', lineHeight: 20 },
 });
