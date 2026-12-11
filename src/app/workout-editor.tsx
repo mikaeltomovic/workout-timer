@@ -94,15 +94,17 @@ export default function WorkoutEditorScreen() {
         <Text style={styles.label}>Workout name</Text>
         <TextInput value={workout.name} onChangeText={name => setWorkout(current => ({ ...current, name }))} placeholder="e.g. Strength circuit" placeholderTextColor={dark ? '#8392A7' : undefined} style={[styles.input, dark && styles.inputDark]} />
         <Text style={[styles.section, dark && styles.textDark]}>Timing and structure</Text>
-        <View style={styles.grid}>
-          {fields.map(field => <View style={styles.field} key={field.key}>
-            <Text style={[styles.label, dark && styles.secondaryDark]}>{field.label}{field.optional ? ' · 0 skips' : ''}</Text>
-            <TextInput
-              value={String(workout[field.key])}
-              keyboardType="number-pad"
-              onChangeText={text => setWorkout(current => ({ ...current, [field.key]: text === '' ? 0 : Number(text) }))}
-              style={[styles.input, dark && styles.inputDark]}
-            />
+        <View style={styles.fieldRows}>
+          {fields.filter((_, index) => index % 2 === 0).map((_, rowIndex) => <View style={styles.fieldRow} key={rowIndex}>
+            {fields.slice(rowIndex * 2, rowIndex * 2 + 2).map(field => <View style={styles.field} key={field.key}>
+              <Text style={[styles.label, dark && styles.secondaryDark]}>{field.label}{field.optional ? ' · 0 skips' : ''}</Text>
+              <TextInput
+                value={String(workout[field.key])}
+                keyboardType="number-pad"
+                onChangeText={text => setWorkout(current => ({ ...current, [field.key]: text === '' ? 0 : Number(text) }))}
+                style={[styles.input, dark && styles.inputDark]}
+              />
+            </View>)}
           </View>)}
         </View>
         <Text style={[styles.section, dark && styles.textDark]}>Voice announcements</Text>
@@ -144,8 +146,9 @@ const styles = StyleSheet.create({
   section: { color: '#172033', fontSize: 18, fontWeight: '800', marginTop: 16 },
   label: { color: '#3E4C61', fontSize: 14, fontWeight: '700', marginBottom: 6 },
   help: { padding: 24, color: '#172033' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  field: { width: '48%', flexGrow: 1 },
+  fieldRows: { gap: 12 },
+  fieldRow: { flexDirection: 'row', alignItems: 'stretch', gap: 12 },
+  field: { flex: 1, justifyContent: 'space-between' },
   input: { minHeight: 52, borderWidth: 1, borderColor: '#D6DCE5', borderRadius: 12, backgroundColor: '#FFFFFF', paddingHorizontal: 14, color: '#172033', fontSize: 17 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   choice: { borderWidth: 1, borderColor: '#CCD4E0', backgroundColor: '#FFFFFF', borderRadius: 20, paddingVertical: 10, paddingHorizontal: 12 },
