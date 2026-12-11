@@ -9,6 +9,7 @@ import { LocalWorkoutStore } from '@/storage/workout-store';
 import { androidSessionController } from '@/platform/session-controller';
 import type { WorkoutSessionSnapshot } from '../../modules/workout-session/src/WorkoutSession.types';
 import { useAppPreferences } from '@/state/app-preferences';
+import { getWorkoutPhaseTone } from '@/theme/workout-phase-colors';
 
 const store = new LocalWorkoutStore();
 export default function ActiveWorkoutScreen() {
@@ -77,6 +78,7 @@ export default function ActiveWorkoutScreen() {
   const phaseName = snapshot?.phase === 'completed' ? 'Workout complete' : snapshot?.phase.replace('-', ' ') ?? 'Ready';
   const timer = snapshot ? formatTime(snapshot.remainingSeconds) : config ? formatTime(config.initialCountdownSeconds || config.exerciseIntervalSeconds) : '--:--';
   const colors = dark ? { background: '#101722', card: '#192435', progress: '#243247', text: '#F2F5FA', secondary: '#AAB6C6', border: '#344255' } : { background: '#F6F7F9', card: '#FFFFFF', progress: '#EEF1F5', text: '#172033', secondary: '#647286', border: '#E1E6ED' };
+  const phaseTone = getWorkoutPhaseTone(snapshot?.phase, dark);
   const stop = () => Alert.alert('Stop workout?', 'Your current progress will end.', [{ text: 'Keep going', style: 'cancel' }, { text: 'Stop', style: 'destructive', onPress: () => void run(() => androidSessionController.stop()) }]);
   const reset = () => Alert.alert('Reset workout?', 'Return to the beginning. Press Play when ready.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', style: 'destructive', onPress: () => config && void run(() => androidSessionController.reset(config)) }]);
 
@@ -94,9 +96,11 @@ export default function ActiveWorkoutScreen() {
           <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[styles.positionValue, { color: colors.text }]}>{snapshot.setIndex} of {workout?.setsPerCycle}</Text>
         </View>
       </View>}
-      <Text style={[styles.phase, { color: colors.text }]}>{phaseName}</Text>
-      <Text style={[styles.timer, { color: dark ? '#77B4FF' : '#1769D2' }]}>{timer}</Text>
-      {!active && <Text style={[styles.caption, { color: colors.secondary }]}>{snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>}
+      <View style={[styles.timerPanel, { backgroundColor: phaseTone.background }]}>
+        <Text style={[styles.phase, { color: phaseTone.foreground }]}>{phaseName}</Text>
+        <Text style={[styles.timer, { color: phaseTone.foreground }]}>{timer}</Text>
+        {!active && <Text style={[styles.caption, { color: colors.secondary }]}>{snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>}
+      </View>
       {active && nextPhase && <Text style={[styles.next, { color: colors.secondary }]}>Next: {nextPhase}</Text>}
     </View>
     {!snapshot && <Button label="Start workout" primary disabled={!config || busy} onPress={start} />}
@@ -120,7 +124,7 @@ const styles = StyleSheet.create({
   back: { fontSize: 16, fontWeight: '700', marginBottom: 8 }, card: { alignItems: 'center', borderRadius: 26, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 34, gap: 8 },
   workoutName: { fontSize: 13, fontWeight: '800', letterSpacing: 1.3, textTransform: 'uppercase', textAlign: 'center' }, phase: { fontSize: 24, fontWeight: '800', textTransform: 'capitalize', textAlign: 'center' },
   positionRow: { flexDirection: 'row', gap: 10, width: '100%', marginVertical: 12 }, positionCard: { flex: 1, alignItems: 'center', justifyContent: 'center', minWidth: 0, minHeight: 112, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 14 },
-  positionLabel: { fontSize: 14, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' }, positionValue: { width: '100%', fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' }, timer: { fontSize: 88, lineHeight: 102, fontWeight: '800', fontVariant: ['tabular-nums'] }, caption: { fontSize: 14 },
+  positionLabel: { fontSize: 14, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' }, positionValue: { width: '100%', fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' }, timerPanel: { width: '100%', alignItems: 'center', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 18 }, timer: { fontSize: 88, lineHeight: 102, fontWeight: '800', fontVariant: ['tabular-nums'] }, caption: { fontSize: 14 },
   next: { fontSize: 15, fontWeight: '700', marginTop: 16, textTransform: 'capitalize' }, button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: '#CBD4E1', backgroundColor: '#FFFFFF', paddingHorizontal: 16 },
   largeButton: { minHeight: 70 }, fillButton: { flex: 1 }, primary: { backgroundColor: '#1769D2', borderColor: '#1769D2' }, buttonText: { color: '#34465E', fontSize: 15, fontWeight: '800' }, primaryText: { color: '#FFFFFF' }, largeText: { fontSize: 22 },
   disabled: { opacity: 0.55 }, row: { flexDirection: 'row', gap: 8 }, error: { color: '#A84646', textAlign: 'center', lineHeight: 20 },
