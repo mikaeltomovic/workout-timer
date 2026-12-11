@@ -82,7 +82,9 @@ class WorkoutSessionService : Service() {
   override fun onCreate() {
     super.onCreate()
     createNotificationChannel()
-    toneGenerator = ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 80)
+    // Keep cues on the user-controlled media stream, but use full source gain and a
+    // slightly higher tone so they stand out over music without changing its volume.
+    toneGenerator = ToneGenerator(android.media.AudioManager.STREAM_MUSIC, BEEP_SOURCE_VOLUME_PERCENT)
     textToSpeech = TextToSpeech(this) { status ->
       if (status == TextToSpeech.SUCCESS) {
         textToSpeech?.setLanguage(Locale.getDefault())
@@ -270,7 +272,7 @@ class WorkoutSessionService : Service() {
           is WorkoutAudioCue.Voice -> {
             if (ttsReady) speak(cue.id, cue.message) else pendingSpeech += cue.id to cue.message
           }
-          is WorkoutAudioCue.Beep -> toneGenerator?.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MILLISECONDS)
+          is WorkoutAudioCue.Beep -> toneGenerator?.startTone(ToneGenerator.TONE_DTMF_0, BEEP_DURATION_MILLISECONDS)
         }
       }
       pendingCueCallbacks[cue.id] = callback
@@ -462,6 +464,7 @@ class WorkoutSessionService : Service() {
     private const val CHANNEL_ID = "active-workout"
     private const val NOTIFICATION_ID = 7101
     private const val MAX_TRANSITIONS_PER_TICK = 10_000
+    private const val BEEP_SOURCE_VOLUME_PERCENT = 100
     private const val BEEP_DURATION_MILLISECONDS = 100
     private const val COMPLETION_NOTIFICATION_MILLISECONDS = 4_000L
     private val lock = Any()

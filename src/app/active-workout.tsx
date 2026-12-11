@@ -76,7 +76,7 @@ export default function ActiveWorkoutScreen() {
   }, [workout, snapshot]);
   const phaseName = snapshot?.phase === 'completed' ? 'Workout complete' : snapshot?.phase.replace('-', ' ') ?? 'Ready';
   const timer = snapshot ? formatTime(snapshot.remainingSeconds) : config ? formatTime(config.initialCountdownSeconds || config.exerciseIntervalSeconds) : '--:--';
-  const colors = dark ? { background: '#101722', card: '#192435', text: '#F2F5FA', secondary: '#AAB6C6', border: '#344255' } : { background: '#F6F7F9', card: '#FFFFFF', text: '#172033', secondary: '#647286', border: '#E1E6ED' };
+  const colors = dark ? { background: '#101722', card: '#192435', progress: '#243247', text: '#F2F5FA', secondary: '#AAB6C6', border: '#344255' } : { background: '#F6F7F9', card: '#FFFFFF', progress: '#EEF1F5', text: '#172033', secondary: '#647286', border: '#E1E6ED' };
   const stop = () => Alert.alert('Stop workout?', 'Your current progress will end.', [{ text: 'Keep going', style: 'cancel' }, { text: 'Stop', style: 'destructive', onPress: () => void run(() => androidSessionController.stop()) }]);
   const reset = () => Alert.alert('Reset workout?', 'Return to the beginning. Press Play when ready.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reset', style: 'destructive', onPress: () => config && void run(() => androidSessionController.reset(config)) }]);
 
@@ -84,10 +84,19 @@ export default function ActiveWorkoutScreen() {
     <Pressable onPress={() => router.replace('/(tabs)')}><Text style={[styles.back, { color: colors.secondary }]}>‹  Workout library</Text></Pressable>
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.workoutName, { color: colors.secondary }]}>{workout?.name ?? error ?? 'Loading workout…'}</Text>
+      {snapshot && active && <View style={styles.positionRow}>
+        <View style={[styles.positionCard, { backgroundColor: colors.progress }]}>
+          <Text style={[styles.positionLabel, { color: colors.secondary }]}>Cycle</Text>
+          <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[styles.positionValue, { color: colors.text }]}>{snapshot.cycleIndex} of {workout?.numberOfCycles}</Text>
+        </View>
+        <View style={[styles.positionCard, { backgroundColor: colors.progress }]}>
+          <Text style={[styles.positionLabel, { color: colors.secondary }]}>Set</Text>
+          <Text adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={[styles.positionValue, { color: colors.text }]}>{snapshot.setIndex} of {workout?.setsPerCycle}</Text>
+        </View>
+      </View>}
       <Text style={[styles.phase, { color: colors.text }]}>{phaseName}</Text>
-      {snapshot && active && <Text style={[styles.position, { color: colors.secondary }]}>Cycle {snapshot.cycleIndex} of {workout?.numberOfCycles} · Set {snapshot.setIndex} of {workout?.setsPerCycle}</Text>}
       <Text style={[styles.timer, { color: dark ? '#77B4FF' : '#1769D2' }]}>{timer}</Text>
-      <Text style={[styles.caption, { color: colors.secondary }]}>{active ? 'remaining in this interval' : snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>
+      {!active && <Text style={[styles.caption, { color: colors.secondary }]}>{snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>}
       {active && nextPhase && <Text style={[styles.next, { color: colors.secondary }]}>Next: {nextPhase}</Text>}
     </View>
     {!snapshot && <Button label="Start workout" primary disabled={!config || busy} onPress={start} />}
@@ -96,22 +105,23 @@ export default function ActiveWorkoutScreen() {
     {snapshot?.status === 'completed' && <Button label="Start again" primary disabled={!config || busy} onPress={start} />}
     {snapshot?.status === 'running' && <Button label="Ⅱ   Pause" primary large disabled={busy} onPress={() => void run(() => androidSessionController.pause())} />}
     {snapshot?.status === 'paused' && <Button label="▶   Play" primary large disabled={busy} onPress={() => void run(() => androidSessionController.resume())} />}
-    {active && <View style={styles.row}><Button label="Skip phase" disabled={busy} onPress={() => void run(() => androidSessionController.skip())} /><Button label="Reset" disabled={busy} onPress={reset} /><Button label="Stop" disabled={busy} onPress={stop} /></View>}
+    {active && <View style={styles.row}><Button label="Skip phase" fill disabled={busy} onPress={() => void run(() => androidSessionController.skip())} /><Button label="Reset" fill disabled={busy} onPress={reset} /><Button label="Stop" fill disabled={busy} onPress={stop} /></View>}
     {(snapshot?.status === 'paused' || snapshot?.status === 'stopped' || snapshot?.status === 'completed') && <Button label="Reset workout" disabled={busy} onPress={reset} />}
     {snapshot?.status === 'completed' && <Button label="Back to workouts" onPress={() => router.replace('/(tabs)')} />}
     {error ? <Text style={styles.error}>{error}</Text> : null}
   </View></SafeAreaView>;
 }
 function formatTime(seconds: number) { return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0'); }
-function Button({ label, onPress, primary, large, disabled }: { label: string; onPress: () => void; primary?: boolean; large?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, large && styles.largeButton, primary && styles.primary, disabled && styles.disabled]}><Text style={[styles.buttonText, primary && styles.primaryText, large && styles.largeText]}>{label}</Text></Pressable>;
+function Button({ label, onPress, primary, large, fill, disabled }: { label: string; onPress: () => void; primary?: boolean; large?: boolean; fill?: boolean; disabled?: boolean }) {
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, large && styles.largeButton, fill && styles.fillButton, primary && styles.primary, disabled && styles.disabled]}><Text style={[styles.buttonText, primary && styles.primaryText, large && styles.largeText]}>{label}</Text></Pressable>;
 }
 const styles = StyleSheet.create({
   safe: { flex: 1 }, content: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center', padding: 24, justifyContent: 'center', gap: 14 },
   back: { fontSize: 16, fontWeight: '700', marginBottom: 8 }, card: { alignItems: 'center', borderRadius: 26, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 34, gap: 8 },
   workoutName: { fontSize: 13, fontWeight: '800', letterSpacing: 1.3, textTransform: 'uppercase', textAlign: 'center' }, phase: { fontSize: 24, fontWeight: '800', textTransform: 'capitalize', textAlign: 'center' },
-  position: { fontSize: 14, fontWeight: '700', marginTop: 4 }, timer: { fontSize: 88, lineHeight: 102, fontWeight: '800', fontVariant: ['tabular-nums'] }, caption: { fontSize: 14 },
+  positionRow: { flexDirection: 'row', gap: 10, width: '100%', marginVertical: 12 }, positionCard: { flex: 1, alignItems: 'center', justifyContent: 'center', minWidth: 0, minHeight: 112, borderRadius: 18, paddingHorizontal: 10, paddingVertical: 14 },
+  positionLabel: { fontSize: 14, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' }, positionValue: { width: '100%', fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' }, timer: { fontSize: 88, lineHeight: 102, fontWeight: '800', fontVariant: ['tabular-nums'] }, caption: { fontSize: 14 },
   next: { fontSize: 15, fontWeight: '700', marginTop: 16, textTransform: 'capitalize' }, button: { minHeight: 52, justifyContent: 'center', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: '#CBD4E1', backgroundColor: '#FFFFFF', paddingHorizontal: 16 },
-  largeButton: { minHeight: 70 }, primary: { backgroundColor: '#1769D2', borderColor: '#1769D2' }, buttonText: { color: '#34465E', fontSize: 15, fontWeight: '800' }, primaryText: { color: '#FFFFFF' }, largeText: { fontSize: 22 },
+  largeButton: { minHeight: 70 }, fillButton: { flex: 1 }, primary: { backgroundColor: '#1769D2', borderColor: '#1769D2' }, buttonText: { color: '#34465E', fontSize: 15, fontWeight: '800' }, primaryText: { color: '#FFFFFF' }, largeText: { fontSize: 22 },
   disabled: { opacity: 0.55 }, row: { flexDirection: 'row', gap: 8 }, error: { color: '#A84646', textAlign: 'center', lineHeight: 20 },
 });
