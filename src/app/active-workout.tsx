@@ -96,7 +96,7 @@ export default function ActiveWorkoutScreen() {
       </View>}
       <Text style={[styles.phase, { color: colors.text }]}>{phaseName}</Text>
       <Text style={[styles.timer, { color: dark ? '#77B4FF' : '#1769D2' }]}>{timer}</Text>
-      <Text style={[styles.caption, { color: colors.secondary }]}>{active ? 'remaining in this interval' : snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>
+      {!active && <Text style={[styles.caption, { color: colors.secondary }]}>{snapshot?.status === 'completed' ? 'Nice work. You completed the workout.' : 'minutes : seconds'}</Text>}
       {active && nextPhase && <Text style={[styles.next, { color: colors.secondary }]}>Next: {nextPhase}</Text>}
     </View>
     {!snapshot && <Button label="Start workout" primary disabled={!config || busy} onPress={start} />}
