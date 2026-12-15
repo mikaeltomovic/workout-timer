@@ -33,21 +33,67 @@ describe('audio preference resolution', () => {
 });
 
 describe('phase entry audio cue intents', () => {
+  it('starts every timed interval with a distinct beep even when countdown beeps are disabled', () => {
+    const phases = ['initial-countdown', 'exercise', 'rest', 'recovery'] as const;
+
+    for (const phase of phases) {
+      const session = {
+        ...createSession({
+          ...configuration,
+          initialCountdownSeconds: 5,
+          restIntervalSeconds: 5,
+          recoveryIntervalSeconds: 5,
+          setsPerCycle: 2,
+          numberOfCycles: 2,
+        }),
+        phase,
+      };
+      const cues = createPhaseEntryAudioCueIntents(session, 1_000, {
+        voiceCues: false,
+        finalCountdownBeeps: false,
+      });
+
+      expect(cues).toEqual([{
+        id: `phase:${session.phaseId}:interval-start-beep`,
+        type: 'interval-start-beep',
+        dueElapsedRealtime: 1_000,
+        priority: 0,
+      }]);
+    }
+  });
+
   it('orders cycle, last-set, and phase announcements before deadline-based beeps', () => {
     const session = createSession(configuration);
     const cues = createPhaseEntryAudioCueIntents(session, 1000, { voiceCues: true, finalCountdownBeeps: true });
 
-    expect(cues.map(cue => cue.type === 'voice' ? cue.message : cue.remainingSeconds)).toEqual([
+    expect(cues.map(cue => cue.type === 'voice' ? cue.message : cue.type === 'beep' ? cue.remainingSeconds : 'interval-start-beep')).toEqual([
+      'interval-start-beep',
+      'Cycle 1 of 1',
       'Get ready',
-      'Cycle 1 out of 1',
       'Last set',
       'Exercise',
       3,
       2,
       1,
     ]);
-    expect(cues.map(cue => cue.dueElapsedRealtime)).toEqual([1000, 1000, 1000, 1000, 10000, 11000, 12000]);
+    expect(cues.map(cue => cue.dueElapsedRealtime)).toEqual([1000, 1200, 1200, 1200, 1200, 10000, 11000, 12000]);
     expect(new Set(cues.map(cue => cue.id)).size).toBe(cues.length);
+
+    const laterCycle = createPhaseEntryAudioCueIntents(
+      {
+        ...createSession({ ...configuration, numberOfCycles: 8 }),
+        cycleIndex: 4,
+        phaseId: 10,
+      },
+      2_000,
+      { voiceCues: true, finalCountdownBeeps: false },
+    );
+    expect(laterCycle.slice(0, 4).map(cue => cue.type === 'voice' ? cue.message : cue.type)).toEqual([
+      'interval-start-beep',
+      'Cycle 4 of 8',
+      'Last set',
+      'Exercise',
+    ]);
   });
 
   it('does not emit disabled cue types', () => {
@@ -55,8 +101,8 @@ describe('phase entry audio cue intents', () => {
       voiceCues: false,
       finalCountdownBeeps: true,
     });
-    expect(cues.every(cue => cue.type === 'beep')).toBe(true);
-    expect(cues).toHaveLength(3);
+    expect(cues.filter(cue => cue.type === 'beep')).toHaveLength(3);
+    expect(cues.filter(cue => cue.type === 'interval-start-beep')).toHaveLength(1);
   });
 
   it('does not beep for phases shorter than three seconds', () => {
@@ -65,7 +111,7 @@ describe('phase entry audio cue intents', () => {
       voiceCues: false,
       finalCountdownBeeps: true,
     });
-    expect(cues).toEqual([]);
+    expect(cues.map(cue => cue.type)).toEqual(['interval-start-beep']);
   });
 
   it('schedules an eight-second warning only when the phase is longer than eight seconds and has a next phase', () => {
