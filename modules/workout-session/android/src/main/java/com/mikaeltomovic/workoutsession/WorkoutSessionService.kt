@@ -269,6 +269,10 @@ class WorkoutSessionService : Service() {
         if (status != STATUS_RUNNING || cue.id in deliveredCueIds) return@Runnable
         deliveredCueIds += cue.id
         when (cue) {
+          is WorkoutAudioCue.IntervalStartBeep -> toneGenerator?.startTone(
+            ToneGenerator.TONE_PROP_BEEP2,
+            INTERVAL_START_BEEP_DURATION_MILLISECONDS,
+          )
           is WorkoutAudioCue.Voice -> {
             if (ttsReady) speak(cue.id, cue.message) else pendingSpeech += cue.id to cue.message
           }
@@ -466,6 +470,7 @@ class WorkoutSessionService : Service() {
     private const val MAX_TRANSITIONS_PER_TICK = 10_000
     private const val BEEP_SOURCE_VOLUME_PERCENT = 100
     private const val BEEP_DURATION_MILLISECONDS = 100
+    private const val INTERVAL_START_BEEP_DURATION_MILLISECONDS = 200
     private const val COMPLETION_NOTIFICATION_MILLISECONDS = 4_000L
     private val lock = Any()
     private var lastSnapshot: Map<String, Any>? = null

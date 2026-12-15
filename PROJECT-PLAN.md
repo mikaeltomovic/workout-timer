@@ -12,7 +12,7 @@
 
 > This document is the working product and implementation plan. Items marked **Decision to confirm** should be resolved before the affected implementation phase. Defaults below make the plan actionable while preserving those decisions for review.
 
-**Implementation status (2026-11-11):** The shared workout model, validation, duration calculation, deterministic phase state machine, audio preference resolution/cue scheduling, and versioned local workout/preferences storage have unit coverage. The Android foreground service owns deadlines, transitions, speech/beep scheduling, notifications, call-state pause behavior, and a partial wake lock held only during a running session. The API 37 emulator has verified workout creation/persistence across app restart, active-screen navigation and controls, phase/notification updates while locked, and wake-lock release on stop. Native cue planning has six passing JVM tests. Countdown beeps now use full source gain and a slightly higher-pitched tone on the media stream; verify audibility and non-interruption with music on a physical device. Speech delivery and call interruption also need physical-device verification. The wake lock keeps deadline callbacks timely during device sleep and can affect battery life; it is released on pause, stop, completion, and service teardown. The Android service currently declares `specialUse` for a user-started timer; Google Play reviews this justification, so confirm release-policy eligibility before a store release.
+**Implementation status (2026-12-15):** The shared workout model, validation, duration calculation, deterministic phase state machine, audio preference resolution/cue scheduling, and versioned local workout/preferences storage have unit coverage. The Android foreground service owns deadlines, transitions, speech/beep scheduling, notifications, call-state pause behavior, and a partial wake lock held only during a running session. The API 37 emulator has verified workout creation/persistence across app restart, active-screen navigation and controls, phase/notification updates while locked, and wake-lock release on stop. Native cue planning has seven passing JVM tests. Every timed interval now starts with a dedicated transition beep before phase-entry speech; countdown beeps remain independently configurable and use a different tone. Verify that both tones are clearly distinguishable, audible, and non-interrupting with music on a physical device. Speech delivery and call interruption also need physical-device verification. The wake lock keeps deadline callbacks timely during device sleep and can affect battery life; it is released on pause, stop, completion, and service teardown. The Android service currently declares `specialUse` for a user-started timer; Google Play reviews this justification, so confirm release-policy eligibility before a store release.
 
 ---
 
@@ -233,7 +233,7 @@ Example: I=10, E=40, R=20, S=5, V=60, C=3 yields 970 seconds (16 minutes 10 seco
 
 # 6. Audio Cue System
 
-Audio is optional and controlled by user preference. Voice cues and beeps have separate effective settings, each resolved from a workout override when present or from the global setting otherwise. If a cue type is disabled, do not schedule or play any cues of that type. Audio rendering is platform-specific; cue intent and scheduling rules should be shared where practical, while actual speech and sound playback run through the platform session adapter. The shared cue planner schedules phase-entry announcements, a final-eight-second transition warning when applicable, and beeps at three, two, and one seconds remaining for phases long enough to include them. Cue consumers must treat identifiers as idempotency keys so late or duplicate scheduler callbacks do not replay a cue.
+Voice cues and final countdown beeps are optional and controlled by user preference. Each timed interval also starts with a short transition beep that is always enabled and clearly distinct from the optional countdown tone. Voice cues and final countdown beeps have separate effective settings, each resolved from a workout override when present or from the global setting otherwise. If either optional cue type is disabled, do not schedule or play cues of that type. Audio rendering is platform-specific; cue intent and scheduling rules should be shared where practical, while actual speech and sound playback run through the platform session adapter. The shared cue planner schedules interval-start beeps, phase-entry announcements, a final-eight-second transition warning when applicable, and optional beeps at three, two, and one seconds remaining for phases long enough to include them. Cue consumers must treat identifiers as idempotency keys so late or duplicate scheduler callbacks do not replay a cue.
 
 ## 6.0 Audio mixing with other apps
 
@@ -246,11 +246,11 @@ Android countdown beeps use the media stream so the phone's media-volume setting
 - Workout start: “Get ready”.
 - Phase starts: “Exercise”, “Rest”, or “Recovery”.
 - Eight-second upcoming-phase announcement when a timed phase has a next phase: “Rest coming up”, “Recovery coming up”, or “Exercise coming up”.
-- At every cycle start, including the first: “Cycle one out of eight”, using the actual numbers.
+- At every cycle start, including the first: “Cycle one of eight”, using the actual numbers.
 - At the beginning of the final set of every cycle: “Last set”, including a one-set cycle.
 - On completion, once: “Workout complete”.
 
-Cycle announcement must precede the first exercise announcement for that cycle. For a one-set cycle, deliver “Cycle …” then “Last set” then “Exercise” (or document and consistently apply another order). Resuming a paused workout must not replay already delivered phase-start announcements.
+Every timed interval starts with its transition beep before phase-entry speech. At a cycle-start exercise, the cycle announcement follows immediately after that beep and precedes any other phase-entry speech. For a one-set cycle, deliver the transition beep, “Cycle …”, “Last set”, then “Exercise”; the initial “Get ready” cue, when applicable, follows the cycle announcement. Resuming a paused workout must not replay already delivered phase-start announcements.
 
 ### Eight-second warning
 
@@ -279,15 +279,17 @@ When enabled, play three distinct short beeps at 3, 2, and 1 seconds remaining. 
 
 Use a central native/platform audio scheduler that prevents duplicate, stale, and unintended overlapping speech. Suggested precedence:
 
-1. Phase transitions and phase names.
+1. Interval-start transition beep.
 2. Cycle announcements.
-3. Last-set announcements.
-4. Eight-second warnings.
-5. Optional beeps.
+3. Initial “Get ready” announcement, when applicable.
+4. Last-set announcements.
+5. Phase-name announcements.
+6. Eight-second warnings.
+7. Optional countdown beeps.
 
 Define deterministic ordering for simultaneous speech cues. Beeps should not block transitions or cause drift. Give every phase and cue a stable unique ID, so reconnecting the UI cannot issue duplicates. Do not block timer transitions while waiting for speech synthesis.
 
-When voice cues are disabled, suppress spoken announcements while preserving the timer and UI state. When beeps are disabled, suppress only the countdown beeps. The app must not enable one preference implicitly when the other is enabled.
+When voice cues are disabled, suppress spoken announcements while preserving the timer, UI state, and interval-start beep. When countdown beeps are disabled, suppress only the three-second countdown; the distinct interval-start beep remains enabled. The app must not enable one optional preference implicitly when the other is enabled.
 
 ---
 

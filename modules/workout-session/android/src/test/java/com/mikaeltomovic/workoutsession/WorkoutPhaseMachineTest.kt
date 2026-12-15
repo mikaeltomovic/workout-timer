@@ -5,6 +5,26 @@ import org.junit.Test
 
 class WorkoutPhaseMachineTest {
   @Test
+  fun `starts every timed interval with a distinct beep when optional audio is disabled`() {
+    val planner = WorkoutAudioCuePlanner()
+    val plan = WorkoutPlan(5, 12, 6, 2, 8, 2)
+
+    listOf(
+      WorkoutPhaseState(WorkoutPhase.INITIAL_COUNTDOWN, 1, 1, 1, 5_000L),
+      WorkoutPhaseState(WorkoutPhase.EXERCISE, 1, 1, 2, 12_000L),
+      WorkoutPhaseState(WorkoutPhase.REST, 1, 1, 3, 6_000L),
+      WorkoutPhaseState(WorkoutPhase.RECOVERY, 1, 2, 4, 8_000L),
+    ).forEach { phase ->
+      assertEquals(
+        listOf("phase:${phase.phaseId}:interval-start-beep"),
+        planner.cues(plan, phase, 1_000L, AudioCuePreferences(false, false))
+          .filterIsInstance<WorkoutAudioCue.IntervalStartBeep>()
+          .map { it.id },
+      )
+    }
+  }
+
+  @Test
   fun `creates phase audio cues in announcement order and at deadline offsets`() {
     val planner = WorkoutAudioCuePlanner()
     val plan = WorkoutPlan(0, 12, 0, 1, 0, 2)
@@ -12,10 +32,29 @@ class WorkoutPhaseMachineTest {
     val cues = planner.cues(plan, phase, 1_000L, AudioCuePreferences(true, true))
 
     assertEquals(
-      listOf("voice:Get ready", "voice:Cycle 1 out of 2", "voice:Last set", "voice:Exercise", "voice:Exercise coming up", "beep:3", "beep:2", "beep:1"),
-      cues.map { cue -> if (cue is WorkoutAudioCue.Voice) "voice:${cue.message}" else "beep:${(cue as WorkoutAudioCue.Beep).remainingSeconds}" },
+      listOf("interval-start-beep", "voice:Cycle 1 of 2", "voice:Get ready", "voice:Last set", "voice:Exercise", "voice:Exercise coming up", "beep:3", "beep:2", "beep:1"),
+      cues.map { cue -> when (cue) {
+        is WorkoutAudioCue.IntervalStartBeep -> "interval-start-beep"
+        is WorkoutAudioCue.Voice -> "voice:${cue.message}"
+        is WorkoutAudioCue.Beep -> "beep:${cue.remainingSeconds}"
+      } },
     )
-    assertEquals(listOf(1_000L, 1_000L, 1_000L, 1_000L, 10_000L, 11_000L, 12_000L, 5_000L).sorted(), cues.map { it.dueElapsedRealtime }.sorted())
+    assertEquals(listOf(1_000L, 1_200L, 1_200L, 1_200L, 1_200L, 10_000L, 11_000L, 12_000L, 5_000L).sorted(), cues.map { it.dueElapsedRealtime }.sorted())
+
+    val laterCycle = planner.cues(
+      plan.copy(numberOfCycles = 8),
+      WorkoutPhaseState(WorkoutPhase.EXERCISE, 4, 1, 10, 12_000L),
+      2_000L,
+      AudioCuePreferences(true, false),
+    )
+    assertEquals(
+      listOf("interval-start-beep", "voice:Cycle 4 of 8", "voice:Last set", "voice:Exercise"),
+      laterCycle.take(4).map { cue -> when (cue) {
+        is WorkoutAudioCue.IntervalStartBeep -> "interval-start-beep"
+        is WorkoutAudioCue.Voice -> "voice:${cue.message}"
+        is WorkoutAudioCue.Beep -> "beep:${cue.remainingSeconds}"
+      } },
+    )
   }
 
   @Test
@@ -24,8 +63,8 @@ class WorkoutPhaseMachineTest {
     val plan = WorkoutPlan(0, 8, 0, 1, 0, 2)
     val phase = WorkoutPhaseMachine().initial(plan)
 
-    assertEquals(emptyList<WorkoutAudioCue>(), planner.cues(plan, phase, 0L, AudioCuePreferences(false, false)))
-    assertEquals(3, planner.cues(plan, phase, 0L, AudioCuePreferences(false, true)).size)
+    assertEquals(1, planner.cues(plan, phase, 0L, AudioCuePreferences(false, false)).size)
+    assertEquals(4, planner.cues(plan, phase, 0L, AudioCuePreferences(false, true)).size)
     assertEquals(0, planner.cues(plan, phase, 0L, AudioCuePreferences(true, false)).count { it is WorkoutAudioCue.Voice && it.message.endsWith("coming up") })
   }
 

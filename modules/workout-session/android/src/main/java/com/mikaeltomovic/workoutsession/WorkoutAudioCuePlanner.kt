@@ -10,6 +10,9 @@ sealed class WorkoutAudioCue(
   class Voice(id: String, dueElapsedRealtime: Long, priority: Int, val message: String) :
     WorkoutAudioCue(id, dueElapsedRealtime, priority)
 
+  class IntervalStartBeep(id: String, dueElapsedRealtime: Long) :
+    WorkoutAudioCue(id, dueElapsedRealtime, 0)
+
   class Beep(id: String, dueElapsedRealtime: Long, val remainingSeconds: Int) :
     WorkoutAudioCue(id, dueElapsedRealtime, 100)
 }
@@ -24,19 +27,28 @@ class WorkoutAudioCuePlanner {
   ): List<WorkoutAudioCue> {
     val deadline = Math.addExact(phaseStartedAtElapsedRealtime, phase.durationMilliseconds)
     val cues = mutableListOf<WorkoutAudioCue>()
-    fun voice(suffix: String, priority: Int, message: String, due: Long = phaseStartedAtElapsedRealtime) {
+    fun voice(
+      suffix: String,
+      priority: Int,
+      message: String,
+      due: Long = phaseStartedAtElapsedRealtime + INTERVAL_START_BEEP_DURATION_MILLISECONDS,
+    ) {
       if (preferences.voiceCues) cues += WorkoutAudioCue.Voice("phase:${phase.phaseId}:voice:$suffix", due, priority, message)
     }
 
     if (phase.phase == WorkoutPhase.COMPLETED) {
-      voice("complete", 10, "Workout complete")
+      voice("complete", 10, "Workout complete", phaseStartedAtElapsedRealtime)
       return cues
     }
+    cues += WorkoutAudioCue.IntervalStartBeep(
+      "phase:${phase.phaseId}:interval-start-beep",
+      phaseStartedAtElapsedRealtime,
+    )
     if (phase.phase == WorkoutPhase.INITIAL_COUNTDOWN || (phase.phaseId == 1L && plan.initialCountdownSeconds == 0L)) {
       voice("ready", 10, "Get ready")
     }
     if (phase.phase == WorkoutPhase.EXERCISE) {
-      if (phase.setIndex == 1) voice("cycle", 20, "Cycle ${phase.cycleIndex} out of ${plan.numberOfCycles}")
+      if (phase.setIndex == 1) voice("cycle", 5, "Cycle ${phase.cycleIndex} of ${plan.numberOfCycles}")
       if (phase.setIndex == plan.setsPerCycle) voice("last-set", 30, "Last set")
     }
     phaseName(phase.phase)?.let { voice("start", 40, it) }
@@ -63,5 +75,9 @@ class WorkoutAudioCuePlanner {
     WorkoutPhase.REST -> "Rest"
     WorkoutPhase.RECOVERY -> "Recovery"
     WorkoutPhase.INITIAL_COUNTDOWN, WorkoutPhase.COMPLETED -> null
+  }
+
+  private companion object {
+    const val INTERVAL_START_BEEP_DURATION_MILLISECONDS = 200L
   }
 }
